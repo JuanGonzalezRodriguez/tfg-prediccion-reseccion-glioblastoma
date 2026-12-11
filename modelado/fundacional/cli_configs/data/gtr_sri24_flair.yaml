@@ -1,0 +1,60 @@
+data:
+  module:
+    _target_: datasets.gtr_multimodal.GTRMultimodalDataModule
+    name: gtr_sri24_flair
+    channels: [1]
+    data_root_dir: ???
+    batch_size: 8
+    train_transforms:
+      _target_: augmentation.policies.batchgenerators.get_training_transforms
+      patch_size: ${data.patch_size}
+      rotation_for_DA: 0.523599
+      mirror_axes: [0,1]
+      do_dummy_2d_data_aug: False
+    test_transforms: null
+  cv:
+    k: 5
+
+  num_classes: 2
+  patch_size: [160, 192, 160]
+
+model:
+  task: 'Classification'
+  cifar_size: False
+  input_channels: 1
+  input_dim: 3
+  input_shape: ${data.patch_size}
+  optimizer: AdamW
+  lr: 0.00001
+  warmstart: 20
+  weight_decay: 1e-2
+  label_smoothing: 0.2
+  class_weights: null
+  encoder_lr_scale: null
+  pool_mode: masked_avg
+
+trainer:
+  logger:
+    project: gtr_sri24_flair
+  accumulate_grad_batches: 12
+  max_epochs: 100
+  sync_batchnorm: True
+  callbacks:
+    checkpoint:
+      monitor: "Val/AUROC"
+      mode: max
+      save_top_k: 1
+      save_last: True
+      filename: "best-{epoch:03d}"
+      auto_insert_metric_name: False
+    early_stopping:
+      _target_: lightning.pytorch.callbacks.EarlyStopping
+      monitor: "Val/AUROC"
+      mode: max
+      patience: 30
+
+metrics:
+  - 'f1'
+  - 'balanced_acc'
+  - 'ap'
+  - 'auroc'
